@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Menu — FoodHub{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="section-title">
+        <h2>Our Menu</h2>
+        <p>Explore our delicious selection of {{ total_items }} dishes</p>
+    </div>
+
+    <!-- Filter & Search -->
+    <div class="category-filter">
+        <div class="filter-header">
+            <div class="category-buttons">
+                <button class="category-btn {% if not selected_category %}active{% endif %}"
+                    onclick="filterByCategory('')">All</button>
+                {% for cat in categories %}
+                <button class="category-btn {% if selected_category == cat.category %}active{% endif %}"
+                    onclick="filterByCategory('{{ cat.category }}')">{{ cat.category }}</button>
+                {% endfor %}
+            </div>
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="🔍 Search food..." value="{{ search_query }}">
+                <button onclick="searchMenu()" class="btn btn-primary btn-sm">Search</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Food Grid -->
+    {% if food_items %}
+    <div class="food-grid">
+        {% for item in food_items %}
+        <div class="food-card">
+            <div class="food-card-img-wrap">
+                <img src="{{ item.image_url }}" alt="{{ item.name }}" class="food-card-image" loading="lazy">
+                {% if item.is_featured %}
+                <span class="featured-badge">⭐ Featured</span>
+                {% endif %}
+            </div>
+            <div class="food-card-content">
+                <div class="food-card-header">
+                    <h3 class="food-card-title">{{ item.name }}</h3>
+                    <span class="food-card-price">₹{{ item.price|int }}</span>
+                </div>
+                <span class="food-card-category">{{ item.category }}</span>
+                <p class="food-card-description">{{ item.description }}</p>
+                {% if item.order_count > 0 %}
+                <p class="order-count-pill">🔥 {{ item.order_count }} orders</p>
+                {% endif %}
+                {% if session.user_id and not session.is_admin %}
+                <div class="food-card-actions">
+                    <button onclick="addToCart({{ item.id }})" class="btn btn-primary">Add to Cart</button>
+                </div>
+                {% elif not session.user_id %}
+                <div class="food-card-actions">
+                    <a href="{{ url_for('login') }}" class="btn btn-secondary">Login to Order</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="pagination">
+        {% if page > 1 %}
+        <a href="{{ url_for('menu', page=page-1, category=selected_category, search=search_query) }}" class="page-btn">←
+            Prev</a>
+        {% endif %}
+
+        {% for p in range(1, total_pages+1) %}
+        {% if p == page %}
+        <span class="page-btn active">{{ p }}</span>
+        {% elif p == 1 or p == total_pages or (p >= page-2 and p <= page+2) %} <a
+            href="{{ url_for('menu', page=p, category=selected_category, search=search_query) }}" class="page-btn">{{ p
+            }}</a>
+            {% elif p == page-3 or p == page+3 %}
+            <span class="page-info">…</span>
+            {% endif %}
+            {% endfor %}
+
+            {% if page < total_pages %} <a
+                href="{{ url_for('menu', page=page+1, category=selected_category, search=search_query) }}"
+                class="page-btn">Next →</a>
+                {% endif %}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="empty-state">
+        <span class="empty-state-icon">🔍</span>
+        <h3>No items found</h3>
+        <p>Try adjusting your search or browse a different category</p>
+        <a href="{{ url_for('menu') }}" class="btn btn-primary">View All Items</a>
+    </div>
+    {% endif %}
+
+    <!-- Recommendations -->
+    {% if recommended_items %}
+    <div style="margin-top:64px">
+        <div class="section-title">
+            <span class="tag">✨ For You</span>
+            <h2>You Might Also Like</h2>
+            <p>Personalised recommendations based on your preferences</p>
+        </div>
+        <div class="food-grid">
+            {% for item in recommended_items %}
+            <div class="food-card">
+                <div class="food-card-img-wrap">
+                    <img src="{{ item.image_url }}" alt="{{ item.name }}" class="food-card-image" loading="lazy">
+                    <span class="featured-badge" style="background:linear-gradient(135deg,#7C3AED,#A855F7)">✨ For
+                        You</span>
+                </div>
+                <div class="food-card-content">
+                    <div class="food-card-header">
+                        <h3 class="food-card-title">{{ item.name }}</h3>
+                        <span class="food-card-price">₹{{ item.price|int }}</span>
+                    </div>
+                    <span class="food-card-category">{{ item.category }}</span>
+                    <p class="food-card-description">{{ item.description }}</p>
+                    <div class="food-card-actions">
+                        <button onclick="addToCart({{ item.id }})" class="btn btn-primary">Add to Cart</button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% block title %}Checkout — FoodHub{% endblock %}
+
+{% block head %}
+<!-- Always use Leaflet for better reliability without API keys -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+    .locate-me-btn {
+        position: absolute;
+        top: 90px;
+        right: 20px;
+        z-index: 1000;
+        background: white;
+        padding: 12px 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        cursor: pointer;
+        border: 2px solid var(--primary);
+        color: var(--primary);
+        font-weight: 600;
+        transition: all 0.3s;
+    }
+    .locate-me-btn:hover {
+        background: var(--primary);
+        color: white;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="section-title">
+        <h2>Checkout</h2>
+        <p>Almost there! Select your delivery location to complete the order</p>
+    </div>
+
+    <div class="checkout-grid">
+        <!-- Left: Order Items + Delivery Location -->
+        <div>
+            <!-- Order Items -->
+            <div class="checkout-card">
+                <h3>📦 Order Summary ({{ cart_items|length }} items)</h3>
+                {% for item in cart_items %}
+                <div class="cart-item">
+                    <img src="{{ item.image_url }}" alt="{{ item.name }}" class="cart-item-image">
+                    <div class="cart-item-details">
+                        <h3 class="cart-item-name">{{ item.name }}</h3>
+                        <p class="cart-item-price">₹{{ item.price|int }} × {{ item.quantity }}</p>
+                    </div>
+                    <span style="font-weight:700;color:var(--primary);white-space:nowrap;">₹{{ item.subtotal|int
+                        }}</span>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Delivery Location -->
+            <div class="checkout-card">
+                <h3>📍 Select Delivery Location</h3>
+
+                <!-- Map Container with Overlay Button -->
+                <div style="position: relative;">
+                    <button type="button" onclick="detectLocation()" class="locate-me-btn">
+                        📍 Locate Me
+                    </button>
+                    <div id="map"></div>
+                </div>
+
+                <div class="location-info">
+                    <strong>📌 Selected Location:</strong>
+                    <span id="selected_location" style="color:var(--text-secondary); font-size: 14px;">
+                        Click "Locate Me" or select on map
+                    </span>
+                </div>
+
+                <form method="POST" action="{{ url_for('place_order') }}" id="orderForm">
+
+                    <div class="form-group">
+                        <label for="delivery_address">Delivery Address *</label>
+                        <textarea id="delivery_address" name="delivery_address" rows="3" required
+                            placeholder="Enter your complete delivery address, or select on the map above"></textarea>
+                        <small class="text-muted">Click the map or drag the marker to set your location</small>
+                    </div>
+
+                    <input type="hidden" id="delivery_lat" name="delivery_lat">
+                    <input type="hidden" id="delivery_lng" name="delivery_lng">
+
+                    <button type="submit" class="btn btn-success btn-full btn-lg" style="margin-top:8px;">
+                        🎉 Place Order — ₹{{ total|int }}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Right: Price Summary -->
+        <div class="cart-summary" style="position:sticky;top:88px;">
+            <h3>Price Details</h3>
+            <div class="summary-row">
+                <span>Subtotal</span>
+                <span>₹{{ subtotal|int }}</span>
+            </div>
+            <div class="summary-row">
+                <span>🛵 Delivery Fee</span>
+                <span>₹{{ delivery_fee|int }}</span>
+            </div>
+            <div class="summary-row">
+                <span>Taxes & Charges</span>
+                <span>₹0</span>
+            </div>
+            <div class="summary-row total">
+                <span>Total Amount</span>
+                <span>₹{{ total|int }}</span>
+            </div>
+
+            <div class="cart-guarantee" style="margin-top:20px;">
+                ✓ Safe & Secure Checkout<br>
+                ✓ Fast Delivery Guaranteed<br>
+                ✓ Easy Cancellation Policy
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let map, marker;
+    let selectedLat = 28.6139; // Default: New Delhi
+    let selectedLng = 77.2090;
+
+    {% if google_maps_api_key %}
+    // ═══ Google Maps Implementation ═══
+    function initMap() {
+        const defaultPos = { lat: selectedLat, lng: selectedLng };
+
+        map = new google.maps.Map(document.getElementById('map'), {
+            center: defaultPos,
+            zoom: 13,
+            mapTypeControl: false,
+            streetViewControl: false,
+            styles: [
+                { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] }
+            ]
+        });
+
+        marker = new google.maps.Marker({
+            position: defaultPos,
+            map: map,
+            draggable: true,
+            animation: google.maps.Animation.DROP,
+            title: 'Drag to set delivery location'
+        });
+
+        // Dragging marker
+        google.maps.event.addListener(marker, 'dragend', function () {
+            const pos = marker.getPosition();
+            updateLocation(pos.lat(), pos.lng());
+        });
+
+        // Click on map
+        google.maps.event.addListener(map, 'click', function (e) {
+            marker.setPosition(e.latLng);
+            updateLocation(e.latLng.lat(), e.latLng.lng());
+        });
+
+        // Auto-detect on load
+        detectLocation();
+    }
+
+    function updateLocation(lat, lng) {
+        selectedLat = lat;
+        selectedLng = lng;
+        document.getElementById('delivery_lat').value = lat.toFixed(6);
+        document.getElementById('delivery_lng').value = lng.toFixed(6);
+        document.getElementById('selected_location').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)} — Getting address...`;
+
+        // Google Geocoding
+        const geocoder = new google.maps.Geocoder();
+        geocoder.geocode({ location: { lat, lng } }, function (results, status) {
+            if (status === 'OK' && results[0]) {
+                const address = results[0].formatted_address;
+                document.getElementById('delivery_address').value = address;
+                document.getElementById('selected_location').textContent = address;
+            }
+        });
+    }
+
+    function detectLocation() {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(function (pos) {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            map.setCenter({ lat, lng });
+            map.setZoom(16);
+            marker.setPosition({ lat, lng });
+            updateLocation(lat, lng);
+        }, function () {
+            alert('Unable to detect location. Please select manually on the map.');
+        });
+    }
+
+    {% else %}
+    // ═══ Leaflet / OpenStreetMap Fallback ═══
+    document.addEventListener('DOMContentLoaded', function () {
+        map = L.map('map').setView([selectedLat, selectedLng], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors', maxZoom: 19
+        }).addTo(map);
+
+        marker = L.marker([selectedLat, selectedLng], { draggable: true }).addTo(map);
+
+        marker.on('dragend', function () {
+            const p = marker.getLatLng();
+            updateLocation(p.lat, p.lng);
+        });
+
+        map.on('click', function (e) {
+            marker.setLatLng([e.latlng.lat, e.latlng.lng]);
+            updateLocation(e.latlng.lat, e.latlng.lng);
+        });
+
+        detectLocation();
+    });
+
+    function updateLocation(lat, lng) {
+        selectedLat = lat; selectedLng = lng;
+        document.getElementById('delivery_lat').value = lat.toFixed(6);
+        document.getElementById('delivery_lng').value = lng.toFixed(6);
+        document.getElementById('selected_location').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)} — Getting address...`;
+
+        fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.display_name) {
+                    document.getElementById('delivery_address').value = data.display_name;
+                    document.getElementById('selected_location').textContent = data.display_name;
+                }
+            })
+            .catch(() => {
+                document.getElementById('selected_location').textContent = `Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)}`;
+            });
+    }
+
+    function detectLocation() {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(function (pos) {
+            const lat = pos.coords.latitude, lng = pos.coords.longitude;
+            map.setView([lat, lng], 16);
+            marker.setLatLng([lat, lng]);
+            updateLocation(lat, lng);
+        });
+    }
+    {% endif %}
+
+    // Form validation
+    document.getElementById('orderForm').addEventListener('submit', function (e) {
+        const addr = document.getElementById('delivery_address').value.trim();
+        if (!addr) {
+            e.preventDefault();
+            alert('Please enter your delivery address or select a location on the map.');
+            return false;
+        }
+    });
+</script>
+{% endblock %}

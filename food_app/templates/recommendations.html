@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Recommendations — FoodHub{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="section-title">
+        <span class="tag">✨ Personalized</span>
+        <h2>Recommended For You</h2>
+        <p>
+            {% if user_categories %}
+            Based on your love for
+            {% for cat in user_categories %}{{ cat.category }}{% if not loop.last %}, {% endif %}{% endfor %}
+            {% else %}
+            Explore our top picks — start ordering to get personalized recommendations!
+            {% endif %}
+        </p>
+    </div>
+
+    {% if recommended_items %}
+    <div class="food-grid">
+        {% for item in recommended_items %}
+        <div class="food-card">
+            <div class="food-card-img-wrap">
+                <img src="{{ item.image_url }}" alt="{{ item.name }}" class="food-card-image" loading="lazy">
+                <span class="featured-badge" style="background:linear-gradient(135deg,#7C3AED,#A855F7);">✨ For
+                    You</span>
+            </div>
+            <div class="food-card-content">
+                <div class="food-card-header">
+                    <h3 class="food-card-title">{{ item.name }}</h3>
+                    <span class="food-card-price">₹{{ item.price|int }}</span>
+                </div>
+                <span class="food-card-category">{{ item.category }}</span>
+                <p class="food-card-description">{{ item.description }}</p>
+                {% if item.order_count > 0 %}
+                <p class="order-count-pill">🔥 {{ item.order_count }} orders</p>
+                {% endif %}
+                <div class="food-card-actions">
+                    <button onclick="addToCart({{ item.id }})" class="btn btn-primary">Add to Cart</button>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div style="text-align:center;margin-top:40px;">
+        <a href="{{ url_for('menu') }}" class="btn btn-secondary btn-lg">Browse Full Menu →</a>
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+        <span class="empty-state-icon">✨</span>
+        <h3>No recommendations yet</h3>
+        <p>Place a few orders and we'll learn your tastes to make personalised suggestions for you!</p>
+        <a href="{{ url_for('menu') }}" class="btn btn-primary btn-lg">Start Browsing Menu</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

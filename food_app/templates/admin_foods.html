@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Manage Foods — FoodHub Admin{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div
+        style="display:flex;justify-content:space-between;align-items:center;margin-bottom:32px;flex-wrap:wrap;gap:12px;">
+        <div>
+            <h2 style="font-size:28px;font-weight:800;margin-bottom:4px;">Manage Menu Items</h2>
+            <p style="color:var(--text-secondary);">Add, edit and remove food items from your menu</p>
+        </div>
+        <div style="display:flex;gap:10px;">
+            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">← Dashboard</a>
+            <button onclick="document.getElementById('addModal').style.display='block'" class="btn btn-primary">+ Add
+                Food Item</button>
+        </div>
+    </div>
+
+    <!-- Food Items Table -->
+    {% if food_items %}
+    <div class="admin-table">
+        <table>
+            <thead>
+                <tr>
+                    <th>Image</th>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th>Orders</th>
+                    <th>Featured</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in food_items %}
+                <tr id="food-{{ item.id }}" data-name="{{ item.name }}" data-description="{{ item.description or '' }}"
+                    data-price="{{ item.price }}" data-category="{{ item.category }}"
+                    data-image-url="{{ item.image_url or '' }}" data-featured="{{ item.is_featured }}">
+                    <td>
+                        <img src="{{ item.image_url }}" alt="{{ item.name }}" class="food-img-thumb">
+                    </td>
+                    <td>
+                        <strong>{{ item.name }}</strong>
+                        <p
+                            style="font-size:12px;color:var(--text-muted);margin-top:2px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                            {{ item.description }}</p>
+                    </td>
+                    <td><span class="food-card-category">{{ item.category }}</span></td>
+                    <td style="font-weight:700;color:var(--primary);">₹{{ item.price|int }}</td>
+                    <td>{{ item.order_count }}</td>
+                    <td>
+                        {% if item.is_featured %}
+                        <span style="color:var(--warning);font-weight:700;">⭐ Yes</span>
+                        {% else %}
+                        <span style="color:var(--text-muted);">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div style="display:flex;gap:6px;">
+                            <button onclick="editFoodItem({{ item.id }})" class="btn btn-secondary btn-sm">✏️
+                                Edit</button>
+                            <form method="POST" action="{{ url_for('delete_food', food_id=item.id) }}"
+                                onsubmit="return confirm('Delete {{ item.name }}?');" style="display:inline">
+                                <button type="submit" class="btn btn-danger btn-sm">🗑</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <span class="empty-state-icon">🍽️</span>
+        <h3>No food items yet</h3>
+        <p>Add your first menu item to get started</p>
+        <button onclick="document.getElementById('addModal').style.display='block'" class="btn btn-primary">+ Add First
+            Item</button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Add Food Modal -->
+<div class="modal-overlay" id="addModal">
+    <div class="modal-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+            <h3 style="margin:0;">🍽️ Add New Food Item</h3>
+            <button onclick="closeModal('addModal')"
+                style="background:none;border:none;font-size:24px;cursor:pointer;color:var(--text-muted);">×</button>
+        </div>
+        <form method="POST" action="{{ url_for('add_food') }}" enctype="multipart/form-data">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                <div class="form-group">
+                    <label>Item Name *</label>
+                    <input type="text" name="name" required placeholder="e.g., Margherita Pizza">
+                </div>
+                <div class="form-group">
+                    <label>Category *</label>
+                    <input type="text" name="category" required placeholder="e.g., Pizza, Burger">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Description</label>
+                <textarea name="description" rows="2" placeholder="Describe the dish..."></textarea>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                <div class="form-group">
+                    <label>Price (₹) *</label>
+                    <input type="number" name="price" required min="1" step="1" placeholder="249">
+                </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="is_featured" name="is_featured" value="1">
+                        <label for="is_featured">⭐ Featured Item</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Image URL (optional)</label>
+                <input type="url" name="image_url" id="add_image_url" placeholder="https://example.com/image.jpg">
+            </div>
+
+            <div class="form-group">
+                <label>Or Upload Image</label>
+                <label class="file-input-wrap" for="image_file">
+                    <span class="file-icon">📷</span>
+                    <p>Click to upload image (JPG, PNG, WebP — max 5MB)</p>
+                    <input type="file" id="image_file" name="image_file" accept="image/*">
+                </label>
+                <img id="image_preview"
+                    style="display:none;width:80px;height:80px;object-fit:cover;border-radius:8px;margin-top:8px;border:1px solid var(--border);">
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" onclick="closeModal('addModal')" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-primary">Add Food Item</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Food Modal -->
+<div class="modal-overlay" id="editModal">
+    <div class="modal-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+            <h3 style="margin:0;">✏️ Edit Food Item</h3>
+            <button onclick="closeModal('editModal')"
+                style="background:none;border:none;font-size:24px;cursor:pointer;color:var(--text-muted);">×</button>
+        </div>
+        <form id="editForm" method="POST" enctype="multipart/form-data">
+            <input type="hidden" id="edit_food_id" name="food_id">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                <div class="form-group">
+                    <label>Item Name *</label>
+                    <input type="text" id="edit_name" name="name" required>
+                </div>
+                <div class="form-group">
+                    <label>Category *</label>
+                    <input type="text" id="edit_category" name="category" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Description</label>
+                <textarea id="edit_description" name="description" rows="2"></textarea>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                <div class="form-group">
+                    <label>Price (₹) *</label>
+                    <input type="number" id="edit_price" name="price" required min="1" step="1">
+                </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="edit_is_featured" name="is_featured" value="1">
+                        <label for="edit_is_featured">⭐ Featured Item</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Image URL</label>
+                <input type="url" id="edit_image_url" name="image_url" placeholder="Leave blank to keep current image">
+            </div>
+
+            <div class="form-group">
+                <label>Or Upload New Image</label>
+                <label class="file-input-wrap" for="edit_image_file">
+                    <span class="file-icon">📷</span>
+                    <p>Click to replace image</p>
+                    <input type="file" id="edit_image_file" name="image_file" accept="image/*">
+                </label>
+                <img id="edit_image_preview"
+                    style="display:none;width:80px;height:80px;object-fit:cover;border-radius:8px;margin-top:8px;border:1px solid var(--border);">
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" onclick="closeModal('editModal')" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
